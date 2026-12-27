@@ -67,9 +67,10 @@ export function nextReference(properties) {
   const max = properties.reduce((n, p) => Math.max(n, Number(/^RE-(\d+)$/.exec(p.reference || '')?.[1]) || 0), 0);
   return 'RE-' + String(max + 1).padStart(3, '0');
 }
+export const DEFAULT_COMMISSION_RATE = 0.3; // 3,000 EGP per 1,000,000 EGP
 export function newProperty(properties) {
   const now = new Date().toISOString();
-  return {id:crypto.randomUUID(), reference:nextReference(properties), type:'', area:0, areaName:'', rooms:null, bathrooms:null, images:[], details:'', originalText:'', editedText:'', source:'', realPrice:null, publicPrice:0, commissionRate:null, commission:null, adCost:null, status:'draft', createdAt:now, updatedAt:now, publishedAt:null, publicationHistory:[]};
+  return {id:crypto.randomUUID(), reference:nextReference(properties), type:'', area:0, areaName:'', rooms:null, bathrooms:null, images:[], details:'', originalText:'', editedText:'', source:'', realPrice:null, publicPrice:0, commissionRate:DEFAULT_COMMISSION_RATE, commission:null, adCost:null, status:'draft', createdAt:now, updatedAt:now, publishedAt:null, publicationHistory:[]};
 }
 export function setStatus(property, status) {
   const now = new Date().toISOString();
