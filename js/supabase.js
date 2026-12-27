@@ -148,7 +148,9 @@ export async function fetchPublicListings(settings) {
   const endpoint = new URL(base + '/rest/v1/public_listings');
   endpoint.searchParams.set('select', 'id,reference,type,area_name,area,rooms,bathrooms,images,details,edited_text,public_price,published_at');
   endpoint.searchParams.set('order', 'published_at.desc');
-  const response = await fetch(endpoint, {headers: {apikey: settings.publicKey, Authorization: 'Bearer ' + settings.publicKey}});
+  const headers = {apikey: settings.publicKey};
+  if (settings.publicKey.startsWith('eyJ')) headers.Authorization = 'Bearer ' + settings.publicKey;
+  const response = await fetch(endpoint, {headers});
   if (!response.ok) throw new Error('تعذر تحميل العقارات من Supabase (' + response.status + ')');
   const rows = await response.json();
   return rows.map(mapPublicRow);
