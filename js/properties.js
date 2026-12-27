@@ -1,5 +1,5 @@
 import {icon, escapeHTML as e, money, number, dateLabel, imageURL, modal, field, toast} from './ui.js';
-import {TYPES, newProperty, setStatus, getProperties, getNextReference, insertProperty, putProperty, publicProjection, calculateCommission} from './data.js';
+import {TYPES, DEFAULT_COMMISSION_RATE, newProperty, setStatus, getProperties, getNextReference, insertProperty, putProperty, nextReference, publicProjection, calculateCommission} from './data.js';
 import {whatsappLink, copyTextToClipboard} from './contact.js';
 
 function requiredSelect(label, name, values, value) {
@@ -26,10 +26,11 @@ function readImage(file) {
     reader.readAsDataURL(file);
   });
 }
-export async function editProperty(existing, onSaved) {
-  const all = await getProperties();
+export async function editProperty(existing, onSaved, store = null) {
+  const all = store ? await store.list() : await getProperties();
   const p = existing || newProperty(all);
-  if (!existing) p.reference = await getNextReference();
+  if (!existing) p.reference = store ? nextReference(all) : await getNextReference();
+  if (p.commissionRate == null) p.commissionRate = DEFAULT_COMMISSION_RATE;
   let images = [...(p.images || [])];
   const body = '<form id="property-form">' +
     section('البيانات الأساسية', field('رقم الإعلان', 'reference', p.reference, 'text', 'readonly') +
@@ -42,7 +43,7 @@ export async function editProperty(existing, onSaved) {
     section('نص الإعلان', textarea('الإعلان الأصلي من المكتب', 'originalText', p.originalText, existing ? 'readonly' : '') +
       textarea('الإعلان بعد التعديل · يظهر للعملاء عند النشر', 'editedText', p.editedText)) +
     section('البيانات المالية', numeric('سعر العقار الحقيقي', 'realPrice', p.realPrice, 0, 'any', false) +
-      numeric('السعر المعروض للعملاء', 'publicPrice', p.publicPrice) + numeric('نسبة العمولة ٪', 'commissionRate', p.commissionRate, 0, 'any', false) +
+      numeric('السعر المعروض للعملاء', 'publicPrice', p.publicPrice) + numeric('نسبة العمولة ٪ (الافتراضي 0.3 = 3,000 للمليون)', 'commissionRate', p.commissionRate, 0, 'any', false) +
       numeric('قيمة العمولة', 'commission', p.commission, 0, 'any', false) + numeric('تكلفة الإعلان', 'adCost', p.adCost, 0, 'any', false)) +
     section('حالة النشر', '<label class="field"><span>الحالة</span><select name="status"><option value="draft"' + (p.status === 'draft' ? ' selected' : '') + '>لم يتم النشر</option><option value="published"' + (p.status === 'published' ? ' selected' : '') + '>تم النشر</option></select></label>') +
     '</form>';
@@ -62,7 +63,13 @@ export async function editProperty(existing, onSaved) {
   el.querySelector('#image-input').onchange = async event => {
     loadingImages = true; el.querySelector('#save-property').disabled = true;
     try {
-      const added = await Promise.all([...event.target.files].map(readImage));
+      const files = [...event.target.files];
+      const uploader = store?.uploadImage ? async file => {
+        if (!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)) throw new Error('اختر صورة بصيغة JPG أو PNG أو WebP أو GIF');
+        if (file.size > 8 * 1024 * 1024) throw new Error('حجم الصورة يتجاوز ٨ ميجابايت');
+        return await store.uploadImage(file);
+      } : readImage;
+      const added = await Promise.all(files.map(uploader));
       images.push(...added); renderImages();
     } catch (error) { toast(error.message, true); }
     finally { loadingImages = false; el.querySelector('#save-property').disabled = false; event.target.value = ''; }
@@ -86,7 +93,11 @@ export async function editProperty(existing, onSaved) {
     const result = setStatus(updated, values.status);
     try {
       el.querySelector('#save-property').disabled = true;
-      if (existing) await putProperty(result); else await insertProperty(result);
+      if (store) {
+        if (existing) await store.update(result); else await store.create(result);
+      } else {
+        if (existing) await putProperty(result); else await insertProperty(result);
+      }
       el.close(); toast('تم حفظ الإعلان'); await onSaved();
     }
     catch (error) { toast(error.message || 'تعذر حفظ الإعلان', true); }
