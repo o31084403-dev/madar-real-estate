@@ -73,7 +73,10 @@ function canonical(token) {
 export function parseBudget(input) {
   let source = normalize(input).trim();
   if (!source) return null;
-  source = source.replace(/ج\s*\.\s*م\.?/g, ' ').replace(/[،؛]/g, ' ').replace(/\s+/g, ' ');
+  source = source.replace(/ج\s*\.\s*م\.?/g, ' ').replace(/[،؛]/g, ' ')
+    .replace(/(\d)([^\d.,٬٫\s])/g, '$1 $2')
+    .replace(/([^\d.,٬٫\s])(\d)/g, '$1 $2')
+    .replace(/\s+/g, ' ');
   const raw = source.split(' ').filter(Boolean);
   const tokens = [];
   for (let token of raw) {
